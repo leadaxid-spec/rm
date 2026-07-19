@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Экран вывода</title>
+    <style>
+        /* Оформление под чистый темный экран без лишних элементов */
+        body {
+            background-color: #121212;
+            color: #e0e0e0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            font-size: 20px;
+            line-height: 1.6;
+        }
+        #content {
+            white-space: pre-wrap; /* Сохраняет переносы строк от Gemini */
+            word-wrap: break-word;
+        }
+        .error { color: #ff5252; }
+        .loading { color: #888; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div id="content" class="loading">Ожидание данных...</div>
+
+    <script>
+        // КОНФИГУРАЦИЯ: Замените на ваш личный Bucket ID с KVdb.io
+        const BUCKET_ID = "ВАШ_ЛИЧНЫЙ_BUCKET_ID"; 
+
+        // Получаем ключ устройства из адресной строки (например, ?key=phone1)
+        const urlParams = new URLSearchParams(window.location.search);
+        const secretKey = urlParams.get('key') || 'default_key';
+
+        const storageUrl = `https://kvdb.io/${BUCKET_ID}/${secretKey}`;
+        const contentDiv = document.getElementById('content');
+        let lastData = "";
+
+        async function checkUpdates() {
+            try {
+                // Запрашиваем данные из KVdb.io
+                const response = await fetch(storageUrl, { cache: "no-store" });
+                
+                if (response.status === 404) {
+                    contentDiv.innerText = "Ячейка пуста. Отправьте текст из WPF приложения.";
+                    contentDiv.className = "loading";
+                    return;
+                }
+
+                if (!response.ok) throw new Error("Ошибка сервера базы данных");
+
+                const text = await response.text();
+
+                // Обновляем экран только если текст действительно изменился
+                if (text !== lastData) {
+                    lastData = text;
+                    contentDiv.innerText = text;
+                    contentDiv.className = "";
+                }
+            } catch (err) {
+                console.error(err);
+                // Не выводим ошибку на экран, чтобы не портить интерфейс при микро-сбоях сети
+            }
+        }
+
+        // Запускаем постоянный опрос раз в 1.5 секунды
+        setInterval(checkUpdates, 1500);
+        checkUpdates();
+    </script>
+</body>
+</html>
